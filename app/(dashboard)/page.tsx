@@ -13,6 +13,7 @@ import Goals from '@/components/dashboard/Goals';
 // Import Component Form Giao dịch dùng chung
 import TransactionFormModal from '@/components/transactions/TransactionFormModal';
 import { Plus, CheckCircle2, ListFilter, PlusCircle } from 'lucide-react';
+import MemberBalances from '@/components/dashboard/MemberBalances';
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -81,6 +82,12 @@ export default function DashboardPage() {
 
       <div className="relative z-10 -mt-16 space-y-5 lg:-mt-10">
         <StatCards key={`stats-${refreshKey}`} />
+
+        {/* WIDGET SỐ DƯ TỪNG THÀNH VIÊN */}
+        <MemberBalances
+          key={`members-${refreshKey}`}
+          onTransferSuccess={() => setRefreshKey((prev) => prev + 1)}
+        />
 
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
           <div className="xl:col-span-2">

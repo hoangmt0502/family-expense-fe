@@ -1,11 +1,10 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import Image from 'next/image';
 import dynamic from 'next/dynamic';
 import api from '@/lib/api';
 import HeroBanner from '@/components/ui/HeroBanner';
-import { vnd } from '@/lib/format';
+import { vnd, formatCurrencyInput, parseCurrencyInput } from '@/lib/format';
 import {
   Plus,
   Loader2,
@@ -17,7 +16,6 @@ import {
   PlusCircle,
   MinusCircle,
   History,
-  Calendar,
   Check,
   ArrowUpRight,
   ArrowDownLeft,
@@ -90,7 +88,7 @@ export default function GoalsPage() {
   const [logsLoading, setLogsLoading] = useState(false);
 
   const [submitLoading, setSubmitLoading] = useState(false);
-  
+
   // Modal Xóa Mục tiêu
   const [deleteModal, setDeleteModal] = useState<{ isOpen: boolean; goalId: string; goalTitle: string }>({
     isOpen: false,
@@ -144,7 +142,7 @@ export default function GoalsPage() {
     setFormData({
       title: goal.title,
       emoji: goal.emoji || '🎯',
-      targetAmount: goal.targetAmount.toString(),
+      targetAmount: formatCurrencyInput(goal.targetAmount),
       barColor: goal.barColor || 'from-purple-600 to-indigo-400',
       deadline: goal.deadline ? new Date(goal.deadline).toISOString().slice(0, 10) : '',
     });
@@ -154,13 +152,18 @@ export default function GoalsPage() {
 
   const handleSubmitGoal = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.title.trim() || !formData.targetAmount || Number(formData.targetAmount) <= 0) return;
+    const numericTarget = parseCurrencyInput(formData.targetAmount);
+
+    if (!formData.title.trim() || !numericTarget || numericTarget <= 0) {
+      alert('Vui lòng nhập đầy đủ tên và số tiền mục tiêu hợp lệ');
+      return;
+    }
 
     setSubmitLoading(true);
     const payload = {
       title: formData.title.trim(),
       emoji: formData.emoji,
-      targetAmount: Number(formData.targetAmount),
+      targetAmount: numericTarget,
       barColor: formData.barColor,
       deadline: formData.deadline ? new Date(formData.deadline).toISOString() : undefined,
     };
@@ -182,13 +185,18 @@ export default function GoalsPage() {
 
   const handleActionSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!actionGoal || !actionAmount || Number(actionAmount) <= 0) return;
+    const numericAmount = parseCurrencyInput(actionAmount);
+
+    if (!actionGoal || !numericAmount || numericAmount <= 0) {
+      alert('Vui lòng nhập số tiền hợp lệ');
+      return;
+    }
 
     setSubmitLoading(true);
     const endpoint = actionGoal.mode === 'DEPOSIT' ? 'deposit' : 'withdraw';
     try {
       await api.post(`/goals/${actionGoal.goal.id}/${endpoint}`, {
-        amount: Number(actionAmount),
+        amount: numericAmount,
         note: actionNote.trim() || undefined,
       });
       setActionGoal(null);
@@ -273,7 +281,10 @@ export default function GoalsPage() {
           {goals.map((goal) => {
             const pct = Math.min(Math.round((goal.currentAmount / goal.targetAmount) * 100), 100);
             return (
-              <div key={goal.id} className="group relative flex flex-col justify-between rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs hover:shadow-lg dark:border-slate-800 dark:bg-slate-900 transition-all hover:-translate-y-0.5 hover:border-purple-300/70 hover:shadow-purple-500/10 dark:hover:border-purple-500/40">
+              <div
+                key={goal.id}
+                className="group relative flex flex-col justify-between rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs hover:shadow-lg dark:border-slate-800 dark:bg-slate-900 transition-all hover:-translate-y-0.5 hover:border-purple-300/70 hover:shadow-purple-500/10 dark:hover:border-purple-500/40"
+              >
                 <div className="space-y-4">
                   <div className="flex items-start justify-between">
                     <div className="grid h-14 w-14 place-items-center rounded-2xl bg-amber-50 text-3xl dark:bg-slate-800 shadow-xs">
@@ -299,13 +310,17 @@ export default function GoalsPage() {
                       {goal.title}
                     </h3>
                     <p className="text-xs font-semibold text-slate-500 mt-1">
-                      {vnd(goal.currentAmount)} / <span className="text-slate-800 dark:text-slate-200">{vnd(goal.targetAmount)}</span>
+                      {vnd(goal.currentAmount)} /{' '}
+                      <span className="text-slate-800 dark:text-slate-200">{vnd(goal.targetAmount)}</span>
                     </p>
                   </div>
 
                   <div className="space-y-1.5">
                     <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                      <div className={`h-full rounded-full bg-gradient-to-r ${goal.barColor} transition-all duration-500`} style={{ width: `${pct}%` }} />
+                      <div
+                        className={`h-full rounded-full bg-gradient-to-r ${goal.barColor} transition-all duration-500`}
+                        style={{ width: `${pct}%` }}
+                      />
                     </div>
                     <div className="flex justify-between text-[10px] font-bold text-slate-400">
                       <span>Tiến độ: {pct}%</span>
@@ -318,7 +333,11 @@ export default function GoalsPage() {
                 <div className="mt-5 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
                   <button
                     type="button"
-                    onClick={() => setActionGoal({ goal, mode: 'DEPOSIT' })}
+                    onClick={() => {
+                      setActionAmount('');
+                      setActionNote('');
+                      setActionGoal({ goal, mode: 'DEPOSIT' });
+                    }}
                     className="flex-1 inline-flex items-center justify-center gap-1 rounded-xl bg-purple-50 hover:bg-purple-100 dark:bg-purple-500/10 dark:hover:bg-purple-500/20 py-2 text-xs font-bold text-purple-600 dark:text-purple-300 transition-colors"
                   >
                     <PlusCircle className="h-3.5 w-3.5" />
@@ -326,7 +345,11 @@ export default function GoalsPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setActionGoal({ goal, mode: 'WITHDRAW' })}
+                    onClick={() => {
+                      setActionAmount('');
+                      setActionNote('');
+                      setActionGoal({ goal, mode: 'WITHDRAW' });
+                    }}
                     className="flex-1 inline-flex items-center justify-center gap-1 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-500/10 dark:hover:bg-rose-500/20 py-2 text-xs font-bold text-rose-600 dark:text-rose-400 transition-colors"
                   >
                     <MinusCircle className="h-3.5 w-3.5" />
@@ -409,15 +432,22 @@ export default function GoalsPage() {
                 <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1.5 uppercase tracking-wider">
                   Số tiền mục tiêu (VNĐ) <span className="text-rose-500">*</span>
                 </label>
-                <input
-                  type="number"
-                  required
-                  min="1000"
-                  placeholder="50000000"
-                  value={formData.targetAmount}
-                  onChange={(e) => setFormData({ ...formData, targetAmount: e.target.value })}
-                  className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs font-semibold text-slate-900 focus:border-purple-500 focus:bg-white focus:outline-none dark:border-slate-800 dark:bg-slate-800/50 dark:text-white dark:focus:border-purple-500"
-                />
+                <div className="relative">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    required
+                    placeholder="Ví dụ: 50.000.000"
+                    value={formData.targetAmount}
+                    onChange={(e) =>
+                      setFormData({ ...formData, targetAmount: formatCurrencyInput(e.target.value) })
+                    }
+                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 pl-4 pr-12 py-3 text-sm font-black text-slate-900 focus:border-purple-500 focus:bg-white focus:outline-none dark:border-slate-800 dark:bg-slate-800/50 dark:text-white dark:focus:border-purple-500"
+                  />
+                  <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-extrabold text-slate-400 pointer-events-none">
+                    VNĐ
+                  </span>
+                </div>
               </div>
 
               <div>
@@ -470,7 +500,11 @@ export default function GoalsPage() {
                   disabled={submitLoading}
                   className="w-1/2 py-3 rounded-2xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs shadow-lg shadow-purple-600/30 transition-all flex items-center justify-center gap-2 active:scale-95"
                 >
-                  {submitLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <span>{editingGoal ? 'Cập nhật' : 'Tạo mới'}</span>}
+                  {submitLoading ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <span>{editingGoal ? 'Cập nhật' : 'Tạo mới'}</span>
+                  )}
                 </button>
               </div>
             </form>
@@ -525,20 +559,29 @@ export default function GoalsPage() {
 
             <form onSubmit={handleActionSubmit} className="space-y-3.5">
               <div>
-                <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Số tiền (VNĐ)</label>
-                <input
-                  type="number"
-                  required
-                  min="1000"
-                  placeholder="500000"
-                  value={actionAmount}
-                  onChange={(e) => setActionAmount(e.target.value)}
-                  className="w-full p-3 rounded-2xl border border-slate-200 bg-slate-50 text-sm font-black text-purple-600 dark:border-slate-800 dark:bg-slate-800 dark:text-purple-400 focus:outline-none focus:border-purple-500"
-                />
+                <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">
+                  Số tiền (VNĐ)
+                </label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    required
+                    placeholder="Ví dụ: 500.000"
+                    value={actionAmount}
+                    onChange={(e) => setActionAmount(formatCurrencyInput(e.target.value))}
+                    className="w-full pl-3.5 pr-12 py-3 rounded-2xl border border-slate-200 bg-slate-50 text-sm font-black text-purple-600 dark:border-slate-800 dark:bg-slate-800 dark:text-purple-400 focus:outline-none focus:border-purple-500"
+                  />
+                  <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-extrabold text-slate-400 pointer-events-none">
+                    VNĐ
+                  </span>
+                </div>
               </div>
 
               <div>
-                <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Ghi chú (Tùy chọn)</label>
+                <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">
+                  Ghi chú (Tùy chọn)
+                </label>
                 <input
                   type="text"
                   placeholder="Lý do nạp/rút..."
@@ -578,7 +621,10 @@ export default function GoalsPage() {
                 <History className="h-4 w-4 text-purple-600 shrink-0" />
                 Lịch sử: {historyGoal.emoji} {historyGoal.title}
               </h3>
-              <button onClick={() => setHistoryGoal(null)} className="p-1 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0">
+              <button
+                onClick={() => setHistoryGoal(null)}
+                className="p-1 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
+              >
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -594,17 +640,30 @@ export default function GoalsPage() {
                 {logs.map((log) => {
                   const isDeposit = log.type === 'DEPOSIT';
                   return (
-                    <div key={log.id} className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50">
+                    <div
+                      key={log.id}
+                      className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50"
+                    >
                       <div className="flex items-center gap-2.5">
-                        <div className={`grid h-8 w-8 place-items-center rounded-xl text-white ${isDeposit ? 'bg-emerald-500' : 'bg-rose-500'}`}>
-                          {isDeposit ? <ArrowDownLeft className="h-4 w-4" /> : <ArrowUpRight className="h-4 w-4" />}
+                        <div
+                          className={`grid h-8 w-8 place-items-center rounded-xl text-white ${
+                            isDeposit ? 'bg-emerald-500' : 'bg-rose-500'
+                          }`}
+                        >
+                          {isDeposit ? (
+                            <ArrowDownLeft className="h-4 w-4" />
+                          ) : (
+                            <ArrowUpRight className="h-4 w-4" />
+                          )}
                         </div>
                         <div>
                           <p className="text-xs font-bold text-slate-900 dark:text-white">
-                            {isDeposit ? '+' : '-'}{vnd(log.amount)}
+                            {isDeposit ? '+' : '-'}
+                            {vnd(log.amount)}
                           </p>
                           <p className="text-[10px] text-slate-400">
-                            {log.note || (isDeposit ? 'Nạp tiền' : 'Rút tiền')} • {new Date(log.createdAt).toLocaleDateString('vi-VN')}
+                            {log.note || (isDeposit ? 'Nạp tiền' : 'Rút tiền')} •{' '}
+                            {new Date(log.createdAt).toLocaleDateString('vi-VN')}
                           </p>
                         </div>
                       </div>
@@ -647,7 +706,11 @@ export default function GoalsPage() {
                 Xóa mục tiêu này?
               </h3>
               <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium">
-                Bạn có chắc chắn muốn xóa mục tiêu <span className="font-bold text-slate-900 dark:text-white">&quot;{deleteModal.goalTitle}&quot;</span>? Dữ liệu khoản tích lũy này sẽ bị xóa vĩnh viễn.
+                Bạn có chắc chắn muốn xóa mục tiêu{' '}
+                <span className="font-bold text-slate-900 dark:text-white">
+                  &quot;{deleteModal.goalTitle}&quot;
+                </span>
+                ? Dữ liệu khoản tích lũy này sẽ bị xóa vĩnh viễn.
               </p>
             </div>
 

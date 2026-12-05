@@ -16,12 +16,11 @@ import {
   Calendar as CalendarIcon,
   PiggyBank,
   TrendingUp,
-  AlertCircle,
   CheckCircle2,
   PieChart,
   TriangleAlert,
 } from 'lucide-react';
-import { formatMoney } from '@/lib/format';
+import { formatMoney, formatCurrencyInput, parseCurrencyInput } from '@/lib/format';
 import { LUCIDE_ICONS } from '@/components/categories/CategoryFormModal';
 
 interface Category {
@@ -137,7 +136,7 @@ export default function BudgetsPage() {
   const handleOpenEditModal = (budget: Budget) => {
     setEditingBudget(budget);
     setFormData({
-      amount: budget.amount.toString(),
+      amount: formatCurrencyInput(budget.amount),
       categoryId: budget.category.id,
     });
     setIsModalOpen(true);
@@ -145,7 +144,9 @@ export default function BudgetsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.amount || parseFloat(formData.amount) <= 0) {
+    const numericAmount = parseCurrencyInput(formData.amount);
+
+    if (!numericAmount || numericAmount <= 0) {
       alert('Vui lòng nhập hạn mức ngân sách hợp lệ');
       return;
     }
@@ -157,7 +158,7 @@ export default function BudgetsPage() {
     setSubmitLoading(true);
 
     const payload = {
-      amount: parseFloat(formData.amount),
+      amount: numericAmount,
       categoryId: formData.categoryId,
       month: selectedMonth,
       year: selectedYear,
@@ -395,15 +396,22 @@ export default function BudgetsPage() {
                 <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1.5 uppercase tracking-wider">
                   Hạn mức chi tiêu (VNĐ) <span className="text-rose-500">*</span>
                 </label>
-                <input
-                  type="number"
-                  required
-                  min="1"
-                  placeholder="Ví dụ: 3000000"
-                  value={formData.amount}
-                  onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
-                  className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-black text-slate-900 focus:border-purple-500 focus:bg-white focus:outline-none dark:border-slate-800 dark:bg-slate-800/50 dark:text-white"
-                />
+                <div className="relative">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    required
+                    placeholder="Ví dụ: 3.000.000"
+                    value={formData.amount}
+                    onChange={(e) =>
+                      setFormData({ ...formData, amount: formatCurrencyInput(e.target.value) })
+                    }
+                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 pl-4 pr-12 py-3 text-sm font-black text-slate-900 focus:border-purple-500 focus:bg-white focus:outline-none dark:border-slate-800 dark:bg-slate-800/50 dark:text-white"
+                  />
+                  <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-extrabold text-slate-400 pointer-events-none">
+                    VNĐ
+                  </span>
+                </div>
               </div>
 
               {/* Action Buttons */}

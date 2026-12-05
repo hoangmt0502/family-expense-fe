@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import api from '@/lib/api';
+import { formatCurrencyInput, parseCurrencyInput } from '@/lib/format';
 import Dropdown from '@/components/ui/Dropdown';
 import CameraCaptureModal from '@/components/ui/Cameracapturemodal';
 import CategoryFormModal from '@/components/categories/CategoryFormModal';
@@ -47,7 +48,7 @@ export default function TransactionFormModal({
   transaction,
 }: TransactionFormModalProps) {
   const [categories, setCategories] = useState<Category[]>([]);
-  
+
   const [formData, setFormData] = useState({
     amount: '',
     type: 'EXPENSE' as 'INCOME' | 'EXPENSE',
@@ -64,7 +65,7 @@ export default function TransactionFormModal({
 
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
   const [isCameraOpen, setIsCameraOpen] = useState(false);
-  
+
   // State quản lý Modal tạo nhanh danh mục
   const [isCreateCategoryOpen, setIsCreateCategoryOpen] = useState(false);
 
@@ -85,7 +86,7 @@ export default function TransactionFormModal({
 
       if (transaction) {
         setFormData({
-          amount: transaction.amount.toString(),
+          amount: formatCurrencyInput(transaction.amount),
           type: transaction.type,
           categoryId: transaction.category?.id || '',
           note: transaction.note || '',
@@ -126,19 +127,21 @@ export default function TransactionFormModal({
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) uploadFile(file);
-    e.target.value = ''; 
+    e.target.value = '';
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.amount || parseFloat(formData.amount) <= 0) {
+    const numericAmount = parseCurrencyInput(formData.amount);
+
+    if (!numericAmount || numericAmount <= 0) {
       alert('Vui lòng nhập số tiền hợp lệ');
       return;
     }
-    
+
     const filteredCats = categories.filter((c) => c.type === formData.type);
     const finalCategoryId = formData.categoryId || filteredCats[0]?.id;
-    
+
     if (!finalCategoryId) {
       alert('Vui lòng chọn hoặc tạo mới danh mục');
       return;
@@ -146,7 +149,7 @@ export default function TransactionFormModal({
 
     setSubmitLoading(true);
     const payload = {
-      amount: parseFloat(formData.amount),
+      amount: numericAmount,
       type: formData.type,
       categoryId: finalCategoryId,
       note: formData.note.trim() || undefined,
@@ -161,7 +164,7 @@ export default function TransactionFormModal({
         await api.post('/transactions', payload);
       }
       onSuccess();
-      onClose(); 
+      onClose();
     } catch (err: any) {
       alert(err.response?.data?.message || 'Thao tác thất bại');
     } finally {
@@ -219,15 +222,22 @@ export default function TransactionFormModal({
               <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1 uppercase tracking-wider">
                 Số tiền (VNĐ) <span className="text-rose-500">*</span>
               </label>
-              <input
-                type="number"
-                required
-                min="1"
-                placeholder="Ví dụ: 50000"
-                value={formData.amount}
-                onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
-                className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-black text-slate-900 focus:border-purple-500 focus:bg-white focus:outline-none dark:border-slate-800 dark:bg-slate-800/50 dark:text-white"
-              />
+              <div className="relative">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  required
+                  placeholder="Ví dụ: 50.000"
+                  value={formData.amount}
+                  onChange={(e) =>
+                    setFormData({ ...formData, amount: formatCurrencyInput(e.target.value) })
+                  }
+                  className="w-full rounded-2xl border border-slate-200 bg-slate-50 pl-4 pr-12 py-3 text-sm font-black text-slate-900 focus:border-purple-500 focus:bg-white focus:outline-none dark:border-slate-800 dark:bg-slate-800/50 dark:text-white"
+                />
+                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-extrabold text-slate-400 pointer-events-none">
+                  VNĐ
+                </span>
+              </div>
             </div>
 
             {/* Danh mục + Nút Tạo nhanh */}
@@ -422,7 +432,7 @@ export default function TransactionFormModal({
         </div>
       )}
 
-      {/* MODAL TẠO NHANH CATEGORY: ĐỒNG BỘ NÂNG LÊN Z-[100] CẢ OVERLAY LẪN PICKER */}
+      {/* MODAL TẠO NHANH CATEGORY */}
       <CategoryFormModal
         isOpen={isCreateCategoryOpen}
         onClose={() => setIsCreateCategoryOpen(false)}
